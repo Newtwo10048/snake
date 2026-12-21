@@ -11,5 +11,14 @@ main { text-align: center; }
 h1 { margin: 0 0 4px; font-size: 28px; }
 .score { margin: 0 0 12px; color: #a9a6b8; }
 .score b { color: #e9e7f0; font-size: 20px; }
-canvas { display: block; border: 2px solid #2b2f3d; border-radius: 8px; background: #1b1e27; }
+canvas {
+  display: block;
+  width: min(400px, calc(100vw - 24px));
+  height: auto;
+  border: 2px solid #2b2f3d;
+  border-radius: 8px;
+  background: #1b1e27;
+  touch-action: none;   /* swipes turn the snake instead of scrolling the page */
+}
 .message { min-height: 1.5em; color: #a9a6b8; }
+.help { margin: 0; color: #6f6c80; font-size: 13px; }

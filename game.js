@@ -1,4 +1,6 @@
-// 貪吃蛇 v0.1: a 20×20 grid, arrow keys / WASD, eat to grow, hit a wall or yourself and it is over.
+// 貪吃蛇: a 20×20 grid, arrow keys / WASD or swipes, eat to grow, hit a wall or yourself and it is over.
+// Turns wait in a short queue and are checked against the last queued direction, so two quick keys
+// inside one step can no longer turn the snake back into its own neck.
 const SIZE = 20;            // cells per side
 const CELL = 20;            // pixels per cell
 const TICK = 120;           // milliseconds per step
@@ -15,11 +17,14 @@ const DIRECTIONS = {
   ArrowRight: [1, 0], KeyD: [1, 0]
 };
 
-let snake, direction, food, score, timer, running;
+let snake, direction, food, score, timer, running, paused;
+let turns = [];             // directions pressed but not yet taken, at most two
 
 function reset() {
   snake = [[10, 10], [9, 10], [8, 10]];
   direction = [1, 0];
+  turns = [];
+  paused = false;
   score = 0;
   scoreText.textContent = '0';
   food = placeFood();
@@ -38,6 +43,7 @@ function placeFood() {
 }
 
 function step() {
+  if (turns.length) direction = turns.shift();
   const [hx, hy] = snake[0];
   const head = [hx + direction[0], hy + direction[1]];
   const hitWall = head[0] < 0 || head[1] < 0 || head[0] >= SIZE || head[1] >= SIZE;
@@ -67,6 +73,7 @@ function draw() {
 
 function start() {
   running = true;
+  paused = false;
   message.textContent = '';
   timer = setInterval(step, TICK);
 }
@@ -74,23 +81,71 @@ function start() {
 function gameOver() {
   clearInterval(timer);
   running = false;
-  message.textContent = `遊戲結束！分數 ${score}。按空白鍵重來`;
+  message.textContent = `遊戲結束！分數 ${score}。按空白鍵或點畫面重來`;
+}
+
+function turn(next) {
+  if (!running) start();      // any direction key starts the game, even the way the snake already faces
+  // Compare with the last direction that will be taken, not the one on screen now.
+  const last = turns.length ? turns[turns.length - 1] : direction;
+  if ((next[0] === -last[0] && next[1] === -last[1]) || (next[0] === last[0] && next[1] === last[1])) return;
+  if (turns.length < 2) turns.push(next);
+}
+
+function togglePause() {
+  if (!running) return;
+  paused = !paused;
+  if (paused) {
+    clearInterval(timer);
+    message.textContent = '暫停中，按 P 或 Esc 繼續';
+  } else {
+    message.textContent = '';
+    timer = setInterval(step, TICK);
+  }
+}
+
+function restart() {
+  clearInterval(timer);
+  reset();
+  start();
 }
 
 document.addEventListener('keydown', event => {
   if (event.code === 'Space' && !running) {
     event.preventDefault();
-    reset();
-    start();
+    restart();
+    return;
+  }
+  if (event.code === 'KeyP' || event.code === 'Escape') {
+    event.preventDefault();
+    togglePause();
     return;
   }
   const next = DIRECTIONS[event.code];
-  if (!next) return;
+  if (!next || paused) return;
   event.preventDefault();
-  // No turning straight back into the body.
-  if (next[0] === -direction[0] && next[1] === -direction[1]) return;
-  direction = next;
-  if (!running) start();
+  turn(next);
+});
+
+// Phones: swipe on the board to turn; tap it to start again after a game ends.
+let touchStart = null;
+canvas.addEventListener('touchstart', event => {
+  const touch = event.touches[0];
+  touchStart = [touch.clientX, touch.clientY];
+  event.preventDefault();
+}, { passive: false });
+canvas.addEventListener('touchend', event => {
+  if (!touchStart) return;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - touchStart[0];
+  const dy = touch.clientY - touchStart[1];
+  touchStart = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) {
+    if (!running) restart();
+    return;
+  }
+  if (paused) return;
+  turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
 });
 
 reset();
