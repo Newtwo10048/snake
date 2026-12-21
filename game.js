@@ -74,14 +74,23 @@ function step() {
     score++;
     scoreText.textContent = String(score);
     food = placeFood();
-    if (score % 5 === 0) {      // faster from the next step
+    if (score % 5 === 0 && speed() < TICK - Math.floor((score - 1) / 5) * 10) {   // faster from the next step
       clearInterval(timer);
       timer = setInterval(step, speed());
+      flash('加速！');
     }
   } else {
     snake.pop();
   }
   draw();
+}
+
+// A short note under the board (「加速！」); it does not cover a pause or game-over message.
+let flashTimer = 0;
+function flash(text) {
+  message.textContent = text;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { if (running && !paused && message.textContent === text) message.textContent = ''; }, 1000);
 }
 
 function draw() {
