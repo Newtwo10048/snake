@@ -3,11 +3,14 @@
 // inside one step can no longer turn the snake back into its own neck.
 const SIZE = 20;            // cells per side
 const CELL = 20;            // pixels per cell
-const TICK = 120;           // milliseconds per step
+const TICK = 120;           // milliseconds per step at the start
+const FASTEST = 60;         // the speed-up stops here
+const BEST_KEY = 'snake-best';
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const scoreText = document.getElementById('score');
+const bestText = document.getElementById('best');
 const message = document.getElementById('message');
 
 const DIRECTIONS = {
@@ -19,6 +22,23 @@ const DIRECTIONS = {
 
 let snake, direction, food, score, timer, running, paused;
 let turns = [];             // directions pressed but not yet taken, at most two
+let best = readBest();
+
+// The best score stays in this browser; a blocked storage just means it is not kept.
+function readBest() {
+  try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
+}
+
+function saveBest() {
+  if (score <= best) return false;
+  best = score;
+  bestText.textContent = String(best);
+  try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* not kept */ }
+  return true;
+}
+
+// Every 5 foods the snake gets 10 ms faster per step, down to FASTEST.
+const speed = () => Math.max(FASTEST, TICK - Math.floor(score / 5) * 10);
 
 function reset() {
   snake = [[10, 10], [9, 10], [8, 10]];
@@ -54,6 +74,10 @@ function step() {
     score++;
     scoreText.textContent = String(score);
     food = placeFood();
+    if (score % 5 === 0) {      // faster from the next step
+      clearInterval(timer);
+      timer = setInterval(step, speed());
+    }
   } else {
     snake.pop();
   }
@@ -75,13 +99,14 @@ function start() {
   running = true;
   paused = false;
   message.textContent = '';
-  timer = setInterval(step, TICK);
+  timer = setInterval(step, speed());
 }
 
 function gameOver() {
   clearInterval(timer);
   running = false;
-  message.textContent = `遊戲結束！分數 ${score}。按空白鍵或點畫面重來`;
+  const record = saveBest();
+  message.textContent = `${record ? '新紀錄！' : '遊戲結束！'}分數 ${score}。按空白鍵或點畫面重來`;
 }
 
 function turn(next) {
@@ -100,7 +125,7 @@ function togglePause() {
     message.textContent = '暫停中，按 P 或 Esc 繼續';
   } else {
     message.textContent = '';
-    timer = setInterval(step, TICK);
+    timer = setInterval(step, speed());
   }
 }
 
@@ -148,4 +173,5 @@ canvas.addEventListener('touchend', event => {
   turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
 });
 
+bestText.textContent = String(best);
 reset();
